@@ -5,9 +5,9 @@ Called by Home Assistant (shell_command.stove_control):
 
 Each command:
   1. takes a lock so commands never overlap,
-  2. reads the CURRENT settings frame (GET /read?byte=49) and checks its CRCs,
+  2. reads the CURRENT settings frame (GET /read?byte=49) and checks its CRC,
   3. changes only the requested field, adds the fixed marker and CRC-16/MODBUS,
-  4. sends GET /serialflush?str=<171 bytes, 3-digit, comma-joined>,
+  4. sends GET /serialflush?str=<171 or 356 bytes, 3-digit, comma-joined>,
   5. waits (max 20 s) until the stove reports the new value,
   6. logs the result to stove_log/events.jsonl (event "command").
 The HA call returns immediately ("queued"); a detached worker does steps 1-6.
@@ -30,8 +30,21 @@ BRIDGE = "192.168.1.50"  # IP of the stove's Wi-Fi module - change this
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK_FILE = os.path.join(HERE, "stove_log", "control.lock")
 
-# settings frame (byte=49) / command frame layout, "version 0" stoves
+# settings frame (byte=49) / command frame fields, same offsets in both layouts
 ON_OFF, FAN, TEMP_A, TEMP_B = 4, 6, 7, 11
+
+# Two frame layouts exist. The length is 16-bit big-endian in bytes 1-2, byte 3 is the version.
+#   version 0: 49,0,166,0  171 bytes; commands put 132,12 over CRC-A
+#   version 1: 49,1,95,1   356 bytes; commands keep CRC-A as read (as the app does).
+#              The bridge returns only 355 values, so the last CRC-B byte is never seen.
+LAYOUTS = {166: (0, 167, (132, 12)), 351: (1, 352, None)}  # length: (version, CRC-A index, marker)
+
+
+def layout(f):
+    lay = LAYOUTS.get(f[1] * 256 + f[2])
+    if f[0] not in (49, 50) or lay is None or f[3] != lay[0]:
+        raise ValueError(f"unexpected settings frame header {f[:4]}")
+    return lay
 
 
 def crc16_modbus(data):
@@ -54,13 +67,18 @@ def read_settings(attempts=3):
             if i == attempts - 1:
                 raise
             time.sleep(3)
-    f = [int(x) for x in data.split(",") if x != ""][:171]
-    if len(f) != 171 or f[0] != 49 or f[2] != 166:
-        raise ValueError(f"unexpected settings frame header {f[:4]}")
-    a, b = crc16_modbus(f[3:167]), crc16_modbus(f[0:169])
-    if f[167:169] != [a & 0xFF, a >> 8] or f[169:171] != [b & 0xFF, b >> 8]:
+    f = [int(x) for x in data.split(",") if x != ""]
+    _, n, _ = layout(f)
+    if len(f) < n + 2:
+        raise ValueError("settings frame too short")
+    a = crc16_modbus(f[3:n])
+    if f[n:n + 2] != [a & 0xFF, a >> 8]:
         raise ValueError("settings frame failed CRC check")
-    return f
+    if len(f) >= n + 4:
+        b = crc16_modbus(f[0:n + 2])
+        if f[n + 2:n + 4] != [b & 0xFF, b >> 8]:
+            raise ValueError("settings frame failed CRC check")
+    return f[:n + 2]  # payload and CRC-A; the command adds its own CRC
 
 
 def apply(frame, action, value):
@@ -85,11 +103,12 @@ def apply(frame, action, value):
 
 def build_command(target):
     f = list(target)
-    f[0], f[1], f[2], f[3] = 50, 0, 166, 0
-    f[167], f[168] = 132, 12
-    crc = crc16_modbus(f[0:169])
-    f[169], f[170] = crc & 0xFF, crc >> 8
-    return f
+    _, n, marker = layout(f)
+    f[0] = 50
+    if marker:
+        f[n], f[n + 1] = marker
+    crc = crc16_modbus(f[0:n + 2])
+    return f + [crc & 0xFF, crc >> 8]
 
 
 def send(frame, attempts=3):
@@ -107,7 +126,8 @@ def send(frame, attempts=3):
 
 def confirmed(now, target):
     # compare the fields commands may change; ignore header and CRC bytes
-    return now[4:167] == target[4:167]
+    n = layout(target)[1]
+    return now[4:n] == target[4:n]
 
 
 def log(entry):

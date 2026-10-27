@@ -38,9 +38,12 @@ probe. Not tested (no probe available).
 ## Frame layout
 
 ```
-offset  0      1   2      3 .. len         len+1..len+2   len+3..len+4
-        cmd    0   len    payload          CRC-A (LE)     CRC-B (LE)
+offset  0      1 .. 2         3 .. len         len+1..len+2   len+3..len+4
+        cmd    len (16-bit BE) payload          CRC-A (LE)     CRC-B (LE)
 ```
+
+Byte 3, the first payload byte, is the layout version: 0 on the test stove. Version 1 is
+described [below](#version-1-stoves).
 
 | Frame | cmd | len | total size |
 |---|---|---|---|
@@ -160,9 +163,45 @@ write 50,0,166,0,1,0,1,220,0,0,8,220,0,0,8,10,0,0,8,0,2,1,0,255, ... ,255,132,12
 A diff of the settings frame before and after this command shows that only bytes 7
 and 11 changed, plus the CRC-A the stove recomputed.
 
-The app has a second layout for stoves configured as "version 1": len 95, bytes 1 and
-3 = 1, CRC over 0-353, 356 bytes sent, schedule at `72 + 40*d + 8*s`. Untested (no such
-stove available).
+## Version 1 stoves
+
+Some stoves use a longer layout. The length is 16-bit big-endian in bytes 1-2 and byte 3
+is the version, so headers read `81,0,123,1` and `49,1,95,1` (351 = 1×256 + 95). The app
+doesn't detect it from the frame: the version comes from the stove's QR code or the
+"Version" field at setup.
+
+Offsets below are from the app and match a real frame from a version 1 stove
+([issue #1](https://github.com/iGThomas/stoveitaly-local/issues/1), in `samples/`).
+
+Status frame, 128 bytes. Same as version 0 up to byte 11, then:
+
+| v0 | v1 | Meaning |
+|---|---|---|
+| – | 12 | ducted fan setting (1-5) |
+| 12-13 | 13-14 | set point ×10 |
+| – | 17-18 | second set point ×10 (22.0 °C in the sample; not sent by any app command) |
+| 20 | 25 | auto-off |
+| 26 | 31 | error code |
+| 34-35 | 40-41 | room temperature ×10 |
+| 38 | 48 | structure temperature |
+| 42-43 | 52-53 | smoke temperature |
+| 54-55 | 64-65 | air flow |
+| 64 | 74 | pellet level, cm |
+| 96 | 106 | igniter |
+| 99 | 109 | power level (by analogy, +10 like its neighbours) |
+| 100-102 | 110-112 | auger, room fan, smoke fan |
+| – | 113 | ducted fan speed |
+| 104, 106 | 114, 116 | counters |
+| 114-117 | 124-127 | CRC-A, CRC-B |
+
+Settings frame, 356 bytes. Bytes 4-19 are the same as version 0. Byte 23 is the ducted
+fan setting, 24-31 hold the second set point, the schedule starts at
+`72 + 40*d + 8*s`, CRC-A is at 352-353. The bridge returns only 355 values, so the last
+byte of CRC-B is cut off; check CRC-A only.
+
+A command is the settings frame with byte 0 = `50`, the field changed, CRC-A left as
+read (the app doesn't recompute or replace it) and CRC-16/MODBUS over bytes 0-353 in
+354-355. 356 bytes are sent. Built the same way as the app; not yet confirmed on a stove.
 
 ## Error codes
 
@@ -182,7 +221,7 @@ From the HACF thread. Not verified: the test stove never reported an error.
 ## Open questions
 
 - Bytes 5-7, 104 and 106-107 of the status frame.
-- Whether the "version 1" layout exists in the wild and what uses it.
+- Version 1 commands on a real stove.
 - The probe ("beacon") endpoints.
 - Clock sync, cleaning reset and hour counters (`sendClock`, `sendClean`, `sendHours` in
   the app). They build their own short frames, not the 171-byte settings frame.

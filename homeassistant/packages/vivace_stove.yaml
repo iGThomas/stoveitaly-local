@@ -99,8 +99,25 @@ template:
         icon: mdi:database-clock
         state: "{{ now().isoformat() }}"
         attributes:
-          # stored as a list of ints (a comma string would be auto-parsed into a tuple)
-          data: "{{ state_attr('sensor.pellet_frame_81', 'data').split(',') | reject('equalto', '') | map('int') | list }}"
+          # stored as a list of ints (a comma string would be auto-parsed into a tuple).
+          # Version-1 stoves (frame 81,0,123,1) are remapped to the version-0 byte
+          # positions, so every sensor below reads the same index on both.
+          data: >-
+            {%- set b = state_attr('sensor.pellet_frame_81', 'data').split(',') | reject('equalto', '') | map('int') | list -%}
+            {%- if b | length > 117 and b[2] == 123 and b[3] == 1 -%}
+              {%- set m = {5: 5, 6: 6, 7: 7, 9: 9, 10: 10, 11: 11, 12: 13, 13: 14, 20: 25, 26: 31,
+                           34: 40, 35: 41, 38: 48, 39: 49, 42: 52, 43: 53, 54: 64, 55: 65, 63: 73,
+                           64: 74, 70: 80, 96: 106, 99: 109, 100: 110, 101: 111, 102: 112, 103: 113,
+                           104: 114, 105: 115, 106: 116, 107: 117} -%}
+              {%- set ns = namespace(out=[81, 0, 113, 0]) -%}
+              {%- for i in range(4, 118) -%}
+                {%- set ns.out = ns.out + [b[m[i]] if i in m else 0] -%}
+              {%- endfor -%}
+              {{- ns.out -}}
+            {%- else -%}
+              {{- b -}}
+            {%- endif -%}
+          version: "{{ 1 if state_attr('sensor.pellet_frame_81', 'data').startswith('81,0,123,1,') else 0 }}"
 
   # Bridge counts as offline only after 60 s without an answer
   - binary_sensor:

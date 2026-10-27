@@ -38,6 +38,14 @@ ERRORS = {
 }
 
 
+# Version-1 stoves send a longer status frame (81,0,123,1). Status byte positions
+# there, keyed by the version-0 position used everywhere else.
+V1_STATUS = {5: 5, 6: 6, 7: 7, 9: 9, 10: 10, 11: 11, 12: 13, 13: 14, 20: 25, 26: 31,
+             34: 40, 35: 41, 38: 48, 39: 49, 42: 52, 43: 53, 54: 64, 55: 65, 63: 73,
+             64: 74, 70: 80, 96: 106, 99: 109, 100: 110, 101: 111, 102: 112, 103: 113,
+             104: 114, 105: 115, 106: 116, 107: 117}
+
+
 def parse(frame):
     if not frame or frame == "none":
         return None
@@ -46,6 +54,13 @@ def parse(frame):
     except ValueError:
         return None
     return b if len(b) > 110 else None
+
+
+def as_v0(b):
+    """Status frame in version-0 positions (version-1 frames are remapped)."""
+    if len(b) > 117 and b[2] == 123 and b[3] == 1:
+        return [81, 0, 113, 0] + [b[V1_STATUS[i]] if i in V1_STATUS else 0 for i in range(4, 118)]
+    return b
 
 
 def trim_zeros(b):
@@ -63,7 +78,8 @@ def u16(b, i):
 
 
 def decode(b):
-    """Verified byte map (see configuration.yaml / project memory)."""
+    """Verified byte map (see PROTOCOL.md)."""
+    b = as_v0(b)
     code = b[26]
     return {
         "on": b[9],

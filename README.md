@@ -8,8 +8,9 @@ or any script, over the stove's own Wi-Fi module. No cloud, no VivaceTheStove ap
 - `tools/crc_polysearch.py`: recover the CRC from captured frames
 - `homeassistant/`: package with sensors, set point, fan, on/off, event log, dashboard card
 
-Tested on one stove. If yours differs, open an issue with a few `/read?byte=81` and
-`/read?byte=49` responses.
+Tested on one stove ("version 0" frames). Version 1 stoves (headers `81,0,123,1` and
+`49,1,95,1`) are supported from the app's layout and one user's frames. If yours
+differs, open an issue with a few `/read?byte=81` and `/read?byte=49` responses.
 
 ## Status
 
@@ -18,6 +19,8 @@ Tested on one stove. If yours differs, open an issue with a few `/read?byte=81` 
 | Status read (temperatures, fans, pellets, igniter, errors) | works |
 | Set point, fan speed | works |
 | On/off | works |
+| Version 1 stoves: status read | matches one real frame |
+| Version 1 stoves: commands | built like the app, not tested |
 | Chrono program (weekly schedule, 3 slots/day) | layout known from the app, no writer, not tested |
 | Chrono activation (off / on / external thermostat) | byte known, not tested |
 | Auto-off | byte known, not tested |
