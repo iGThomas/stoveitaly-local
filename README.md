@@ -25,7 +25,7 @@ differs, open an issue with a few `/read?byte=81` and `/read?byte=49` responses.
 | Chrono activation (off / on / external thermostat) | byte known, not tested |
 | Auto-off | byte known, not tested |
 | Clock sync, cleaning reset | separate frames in the app, not decoded |
-| Error codes | from the forum, not seen yet |
+| Error codes | code 1 seen on a second stove, the others from the forum |
 
 ## Quick start
 

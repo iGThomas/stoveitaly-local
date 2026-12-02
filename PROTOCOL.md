@@ -3,7 +3,9 @@
 Everything here was observed on one stove (STOVEItaly / Vivace pellet stove, Wi-Fi
 module firmware recent enough to expose the HTTP API). Offsets are 0-based.
 "Verified" means checked against captured data. "From the app" means read in the
-decompiled VivaceTheStove 1.12.1 code but not exercised on a stove.
+decompiled VivaceTheStove 1.12.1 code but not exercised on a stove. "Second stove"
+marks what was seen on another version 0 stove, a STOVEItaly Gaio insert (Wi-Fi
+firmware 220112), polled every 10 minutes and every 15 s for a few hours.
 
 ## Transport
 
@@ -14,6 +16,12 @@ The Wi-Fi module is an ESP32 (Espressif MAC prefix). It does two things at the s
 
 The app uses the AP when the phone is connected to it and goes through the
 STOVEItaly cloud otherwise. The HTTP API below answers on both addresses.
+
+Second stove: the two sides can fail separately. After a flame-out and a re-ignition,
+HTTP requests to the home-network address failed for about an hour, from two different
+machines, with timeouts or "no route to host", even while it answered ping at times.
+Meanwhile `192.168.4.1` on the access point kept serving frames. The home-network side
+then came back by itself, with a few missed polls first.
 
 | Request | What it does |
 |---|---|
@@ -82,13 +90,13 @@ changing between commands.
 
 | Offset | Meaning | Notes |
 |---|---|---|
-| 5-7 | counter, seconds | 24-bit LE. Doesn't match any known uptime. |
-| 9 | on/off as commanded | Flips within a poll of the command, even while the stove is still hot. It isn't "flame burning". |
+| 5-7 | counter, seconds | 24-bit LE. Doesn't match any known uptime. Second stove: real time, also while the stove is off (597-603 per 10-minute poll, 173,022 s over 48 h 02 min). |
+| 9 | on/off as commanded | Flips within a poll of the command, even while the stove is still hot. It isn't "flame burning". Second stove: read 0 at the first poll after an E01 flame-out. |
 | 10 | program | 0 off, 1 on, 2 external thermostat |
 | 11 | room fan setting | 1-5 |
 | 12-13 | set point ×10 | 16-bit LE. Verified: 25.7 °C reads as `1,1`. |
 | 20 | auto-off | 0/1 |
-| 26 | error code | Always 0 so far on the test stove. See the table below. |
+| 26 | error code | Always 0 so far on the test stove. Second stove: 1 when the panel showed E01 (empty hopper). See the table below. |
 | 34-35 | room temperature ×10 | 16-bit LE. 25.5 °C reads as `255,0`, so only `255,255` means "no value". |
 | 38 | structure temperature, °C | |
 | 42-43 | smoke temperature, °C | 16-bit LE, goes above 255 °C at full power |
@@ -100,7 +108,8 @@ changing between commands.
 | 101 | room fan speed | raw. About 65 at setting 1, 85 at 2, 130 at 4. |
 | 102 | smoke fan speed | raw. Hits 255 during ignition. |
 | 104 | ? | Small counter (0-3) that resets. Not an ignition counter here. |
-| 106-107 | ? | Counter, resets irregularly, max about 182. Not a clock. |
+| 106-107 | minutes running | 16-bit LE on the second stove, where it went past 1,000 (byte 106 alone wraps at 255). +1 per minute while the stove runs, including the shutdown of about 10 minutes after a flame-out. Frozen during the only rest seen (12 minutes), not reset by the next ignition. It did reset once between two days, cause unknown. |
+| 108 | burning-phase counter | Second stove: +1 every 120 s during ignition, about every 276 s while burning, at any power level from 2 to 5. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. |
 | 114-115 | CRC-A | |
 | 116-117 | CRC-B | |
 
@@ -127,6 +136,9 @@ So it reads like an air-flow sensor, in raw units.
 Schedule slot for day `d` (0 = Monday) and slot `s` (0-2) starts at `41 + 18*d + 6*s`:
 `start hour, start min, stop hour, stop min, temp lo, temp hi` (temp ×10, LE). An
 unused slot is six `255` bytes. This is from the app; the test stove had an empty schedule.
+The second stove has one, and its settings frame matches the layout: slot 0 of every
+day is `0,0,23,59,176,0` (00:00-23:59 at 17.6 °C, 17.5 on Thursday), slots 1 and 2 are
+`255`, and CRC-B is `68,203`. See `samples/stove2_read_byte_49.txt`.
 
 ### Writing
 
@@ -205,11 +217,12 @@ read (the app doesn't recompute or replace it) and CRC-16/MODBUS over bytes 0-35
 
 ## Error codes
 
-From the HACF thread. Not verified: the test stove never reported an error.
+From the HACF thread. Not verified unless the row says so: the test stove never reported
+an error.
 
 | Code | Meaning |
 |---|---|
-| 1 | Fire went out (no pellets, sawdust in the hopper) |
+| 1 | Fire went out (no pellets, sawdust in the hopper). Second stove: seen as E01 on the panel after the hopper ran empty, frame in `samples/stove2_e01_read_byte_81.txt`. |
 | 2 | Ignition failed |
 | 3 | Not enough air intake (door, ash drawer, blocked flue) |
 | 4 / 5 | Probe Tc1 / Tc2 disconnected or broken |
@@ -220,11 +233,15 @@ From the HACF thread. Not verified: the test stove never reported an error.
 
 ## Open questions
 
-- Bytes 5-7, 104 and 106-107 of the status frame.
+- Byte 104 of the status frame, what bytes 5-7 count from, what resets bytes 106-107
+  and what byte 108 counts exactly.
 - Version 1 commands on a real stove.
 - The probe ("beacon") endpoints.
 - Clock sync, cleaning reset and hour counters (`sendClock`, `sendClean`, `sendHours` in
-  the app). They build their own short frames, not the 171-byte settings frame.
+  the app). They build their own short frames, not the 171-byte settings frame. On the
+  second stove, the app's counters screen showed 26,010 ignitions and 46,888 minutes of
+  running time. Neither value appears in the status or the settings frame, at any
+  offset, as 16 or 24 bits in either byte order, so the app reads them some other way.
 - Writing the chrono program, chrono activation (byte 5) and auto-off (byte 19). The
   layouts come from the app, but nothing has been written to a stove yet.
 - Whether older Wi-Fi module firmware (before the HTTP API) speaks the same frames
