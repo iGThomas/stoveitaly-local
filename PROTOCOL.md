@@ -106,10 +106,10 @@ changing between commands.
 | 99 | power level | 1-5 |
 | 100 | auger (pellet motor) | raw |
 | 101 | room fan speed | raw. About 65 at setting 1, 85 at 2, 130 at 4. |
-| 102 | smoke fan speed | raw. Hits 255 during ignition. |
+| 102 | smoke fan speed | raw. Hits 255 during ignition. Second stove: also 255 with byte 100 at 0 for one poll while burning, 10 hours apart (17:50 and 03:50), most likely the periodic brazier cleaning. |
 | 104 | ? | Small counter (0-3) that resets. Not an ignition counter here. |
-| 106-107 | minutes running | 16-bit LE on the second stove, where it went past 1,000 (byte 106 alone wraps at 255). +1 per minute while the stove runs, including the shutdown of about 10 minutes after a flame-out. Frozen during the only rest seen (12 minutes), not reset by the next ignition. It did reset once between two days, cause unknown. |
-| 108 | burning-phase counter | Second stove: +1 every 120 s during ignition, about every 276 s while burning, at any power level from 2 to 5. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. |
+| 106-107 | minutes running today | 16-bit LE on the second stove, where it went past 1,000 (byte 106 alone wraps at 255). +1 per minute while the stove runs, including the shutdown of about 10 minutes after a flame-out. Frozen during the only rest seen (12 minutes), not reset by the next ignition. Back to 0 at midnight: 1,220 at 23:50, 100 at 01:40 with the stove running all along. |
+| 108 | burning-phase counter | Second stove: +1 every 120 s during ignition, about every 276 s while burning, at any power level from 2 to 5. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. Wraps from 255 to 0, and goes back to 0 at midnight along with bytes 106-107. |
 | 114-115 | CRC-A | |
 | 116-117 | CRC-B | |
 
@@ -233,8 +233,8 @@ an error.
 
 ## Open questions
 
-- Byte 104 of the status frame, what bytes 5-7 count from, what resets bytes 106-107
-  and what byte 108 counts exactly.
+- Byte 104 of the status frame, what bytes 5-7 count from and what byte 108 counts
+  exactly.
 - Version 1 commands on a real stove.
 - The probe ("beacon") endpoints.
 - Clock sync, cleaning reset and hour counters (`sendClock`, `sendClean`, `sendHours` in
