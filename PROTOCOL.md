@@ -101,7 +101,7 @@ changing between commands.
 | 38 | structure temperature, °C | |
 | 42-43 | smoke temperature, °C | 16-bit LE, goes above 255 °C at full power |
 | 54-55 | combustion air flow, raw | 16-bit LE. **Not a temperature.** See below. |
-| 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. |
+| 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. Second stove: neither the app nor the stove's display shows a level, yet the byte jumped from 0 to 4-5 at each of two refills. Never above 5, even right after a 10 kg load, and 0 for the last 8 hours or so of that load, as if the sensor saw only the top of the hopper. |
 | 96 | igniter | 1 for 2-9 min at each ignition or re-ignition |
 | 99 | power level | 1-5 |
 | 100 | auger (pellet motor) | raw |
@@ -109,7 +109,7 @@ changing between commands.
 | 102 | smoke fan speed | raw. Hits 255 during ignition. Second stove: also 255 with byte 100 at 0 for one poll while burning, 10 hours apart (17:50 and 03:50), most likely the periodic brazier cleaning. |
 | 104 | ? | Small counter (0-3) that resets. Not an ignition counter here. |
 | 106-107 | minutes running today | 16-bit LE on the second stove, where it went past 1,000 (byte 106 alone wraps at 255). +1 per minute while the stove runs, including the shutdown of about 10 minutes after a flame-out. Frozen during the only rest seen (12 minutes), not reset by the next ignition. Back to 0 at midnight: 1,220 at 23:50, 100 at 01:40 with the stove running all along. |
-| 108 | burning-phase counter | Second stove: +1 every 120 s during ignition, about every 276 s while burning, at any power level from 2 to 5. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. Wraps from 255 to 0, and goes back to 0 at midnight along with bytes 106-107. |
+| 108-109 | burning-phase counter | 16-bit LE on the second stove: byte 109 went to 1 when byte 108 passed 255 (248 at 22:30, 257 at 23:10). +1 every 120 s during ignition, about every 276 s while burning, at any power level from 2 to 5. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. Back to 0 at midnight along with bytes 106-107. |
 | 114-115 | CRC-A | |
 | 116-117 | CRC-B | |
 
@@ -233,8 +233,8 @@ an error.
 
 ## Open questions
 
-- Byte 104 of the status frame, what bytes 5-7 count from and what byte 108 counts
-  exactly.
+- Byte 104 of the status frame, what bytes 5-7 count from and what bytes 108-109
+  count exactly.
 - Version 1 commands on a real stove.
 - The probe ("beacon") endpoints.
 - Clock sync, cleaning reset and hour counters (`sendClock`, `sendClean`, `sendHours` in
