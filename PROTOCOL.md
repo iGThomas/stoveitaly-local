@@ -92,10 +92,10 @@ changing between commands.
 |---|---|---|
 | 5-7 | counter, seconds | 24-bit LE. Doesn't match any known uptime. Second stove: real time, also while the stove is off (597-603 per 10-minute poll, 173,022 s over 48 h 02 min). |
 | 9 | on/off as commanded | Flips within a poll of the command, even while the stove is still hot. It isn't "flame burning". Second stove: read 0 at the first poll after an E01 flame-out. |
-| 10 | program | 0 off, 1 on, 2 external thermostat |
+| 10 | program | 0 off, 1 on, 2 external thermostat. Second stove: changed from the panel, it went off → on → external thermostat → off, one poll each. |
 | 11 | room fan setting | 1-5 |
 | 12-13 | set point ×10 | 16-bit LE. Verified: 25.7 °C reads as `1,1`. |
-| 20 | auto-off | 0/1 |
+| 20 | auto-off | 0/1. Second stove: read 0 at the first poll after writing byte 19 of the settings frame. |
 | 26 | error code | Always 0 so far on the test stove. Second stove: 1 when the panel showed E01 (empty hopper). See the table below. |
 | 34-35 | room temperature ×10 | 16-bit LE. 25.5 °C reads as `255,0`, so only `255,255` means "no value". |
 | 38 | structure temperature, °C | |
@@ -128,7 +128,7 @@ So it reads like an air-flow sensor, in raw units.
 | 6 | room fan | 1-5. The stove panel doesn't accept 0. |
 | 7-8 | set point ×10 | 16-bit LE. The panel allows 5.0-35.0 °C. |
 | 11-12 | set point ×10 | same value again |
-| 19 | auto-off | 0/1 |
+| 19 | auto-off | 0/1. Written on the second stove, see below. |
 | 41-166 | weekly schedule | 7 days × 3 slots × 6 bytes, see below |
 | 167-168 | CRC-A on reads, `132,12` on commands | |
 | 169-170 | CRC-B | |
@@ -174,6 +174,11 @@ write 50,0,166,0,1,0,1,220,0,0,8,220,0,0,8,10,0,0,8,0,2,1,0,255, ... ,255,132,12
 
 A diff of the settings frame before and after this command shows that only bytes 7
 and 11 changed, plus the CRC-A the stove recomputed.
+
+Second stove: auto-off written the same way, byte 19 from 1 to 0 and nothing else.
+The settings frame read back 5 s later had byte 19 at 0 and every other setting (bytes
+4-166) unchanged; byte 20 of the status frame read 0 at the next poll. Its bytes 13-22
+read `0,8,10,0,0,8,1,2,1,0`, the same as the test stove apart from auto-off.
 
 ## Version 1 stoves
 
@@ -242,7 +247,7 @@ an error.
   second stove, the app's counters screen showed 26,010 ignitions and 46,888 minutes of
   running time. Neither value appears in the status or the settings frame, at any
   offset, as 16 or 24 bits in either byte order, so the app reads them some other way.
-- Writing the chrono program, chrono activation (byte 5) and auto-off (byte 19). The
-  layouts come from the app, but nothing has been written to a stove yet.
+- Writing the chrono program and chrono activation (byte 5). The layouts come from the
+  app, but neither has been written to a stove yet.
 - Whether older Wi-Fi module firmware (before the HTTP API) speaks the same frames
   over raw TCP. The app has a socket fallback for it.
