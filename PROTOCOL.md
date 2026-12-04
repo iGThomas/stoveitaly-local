@@ -104,13 +104,13 @@ changing between commands.
 | 60 | power demand | Second stove: 80 + 5 × (set point − room temperature, in tenths of °C), kept between 80 and 130. It matched every poll with the stove on over two days, at several set points, sometimes by one less (the stove seems to round down). So the stove modulates over 1 °C: 80 from the set point up, 130 from 1 °C below. Computed during ignition too; frozen while the stove is off. |
 | 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. Second stove: neither the app nor the stove's display shows a level. The byte jumps at each refill but never above 6, and reads 0 for most of a load: the physical sensor seems faulty. |
 | 96 | igniter | 1 for 2-9 min at each ignition or re-ignition |
-| 99 | power level | 1-5. Second stove: set by how far the room is below the set point, by steps of 0.2 °C (10 on byte 60): 1 at 0.2 °C or less (byte 60 at 80 to 90), 2 at 0.3 to 0.4 °C (95 to 100), 3 at 0.5 to 0.6 °C (105 to 110), 4 at 0.7 to 0.8 °C (115 to 120), 5 at 0.9 °C or more (125 to 130). Every tenth from 0 to 1 °C was seen, each always with the same power. Both temperatures are in tenths, so byte 60 moves by 5 and no value falls between two steps. Always 1 during ignition. 0 when auto-off stops the auger. |
+| 99 | power level | 1-5. Second stove: from byte 60, 90 or less → 1, 100 or less → 2, 110 or less → 3, 120 or less → 4, more → 5. That is steps of 0.2 °C below the set point: 1 at 0.2 °C or less, 5 at 0.9 °C or more. Every tenth from 0 to 1 °C was seen, each always with the same power. Always 1 during ignition. 0 when auto-off stops the auger. |
 | 100 | auger (pellet motor) | raw |
 | 101 | room fan speed | raw. About 65 at setting 1, 85 at 2, 130 at 4. |
 | 102 | smoke fan speed | raw. Hits 255 during ignition. Second stove: also 255 with byte 100 at 0 for one poll while burning, a few times a day: most likely the periodic brazier cleaning. |
 | 104 | ? | Small counter (0-3) that resets. Not an ignition counter here. |
 | 106-107 | minutes running today | 16-bit LE on the second stove, where it goes past 1,000 (byte 106 alone wraps at 255). +1 per minute while the stove runs, including the shutdown after a flame-out. Frozen while the stove rests, not reset by the next ignition. Back to 0 at midnight, even with the stove running. |
-| 108-109 | burning-phase counter | 16-bit LE on the second stove: byte 109 goes to 1 when byte 108 passes 255. +1 every 120 s during ignition, about every 276 s while burning, at any power level from 2 to 5. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. Back to 0 at midnight along with bytes 106-107. |
+| 108-109 | burning-phase counter | 16-bit LE on the second stove: byte 109 goes to 1 when byte 108 passes 255. +1 every 120 s during ignition, about every 276 s while burning, at any power level from 1 to 5. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. Back to 0 at midnight along with bytes 106-107. |
 | 114-115 | CRC-A | |
 | 116-117 | CRC-B | |
 
