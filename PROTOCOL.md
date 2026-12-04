@@ -5,7 +5,7 @@ module firmware recent enough to expose the HTTP API). Offsets are 0-based.
 "Verified" means checked against captured data. "From the app" means read in the
 decompiled VivaceTheStove 1.12.1 code but not exercised on a stove. "Second stove"
 marks what was seen on another version 0 stove, a STOVEItaly Gaio insert (Wi-Fi
-firmware 220112), polled every 10 minutes for a few days and every 15 s for a few hours.
+firmware 220112), polled every 10 minutes, then every 5, for a few days.
 
 ## Transport
 
@@ -104,7 +104,7 @@ changing between commands.
 | 60 | power demand | Second stove: 80 + 5 × (set point − room temperature, in tenths of °C), kept between 80 and 130. It matched every poll with the stove on over two days, at several set points, sometimes by one less (the stove seems to round down). So the stove modulates over 1 °C: 80 from the set point up, 130 from 1 °C below. Computed during ignition too; frozen while the stove is off. |
 | 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. Second stove: neither the app nor the stove's display shows a level. The byte jumps at each refill but never above 6, and reads 0 for most of a load: the physical sensor seems faulty. |
 | 96 | igniter | 1 for 2-9 min at each ignition or re-ignition |
-| 99 | power level | 1-5. Second stove: byte 60 by steps of 10, i.e. 0.2 °C: 1 up to 90, 2 from 91 to 100, 3 from 101 to 110, 4 from 111 to 120, 5 from 121 to 130. Always 1 during ignition. 0 when auto-off stops the auger. |
+| 99 | power level | 1-5. Second stove: byte 60 by steps of about 10, i.e. 0.2 °C: 1 up to 90, 2 from 94 to 100, 3 from 105 to 110, 4 from 115 to 120, 5 from 124 to 130. Byte 60 moves by 5, so the values in between (91-93, 101-104, 111-114, 121-123) never showed and the exact limits of each step are not known. Always 1 during ignition. 0 when auto-off stops the auger. |
 | 100 | auger (pellet motor) | raw |
 | 101 | room fan speed | raw. About 65 at setting 1, 85 at 2, 130 at 4. |
 | 102 | smoke fan speed | raw. Hits 255 during ignition. Second stove: also 255 with byte 100 at 0 for one poll while burning, a few times a day: most likely the periodic brazier cleaning. |
