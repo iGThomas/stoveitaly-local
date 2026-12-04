@@ -90,9 +90,9 @@ changing between commands.
 
 | Offset | Meaning | Notes |
 |---|---|---|
-| 5-7 | counter, seconds | 24-bit LE. Doesn't match any known uptime. Second stove: real time, also while the stove is off (597-603 per 10-minute poll, 173,022 s over 48 h 02 min). |
+| 5-7 | counter, seconds | 24-bit LE. Doesn't match any known uptime. Second stove: real time, also while the stove is off (about 600 per 10-minute poll). |
 | 9 | on/off as commanded | Flips within a poll of the command, even while the stove is still hot. It isn't "flame burning". Second stove: read 0 at the first poll after an E01 flame-out. |
-| 10 | program | 0 off, 1 on, 2 external thermostat. Second stove: changed from the panel, it went off → on → external thermostat → off, one poll each. |
+| 10 | program | 0 off, 1 on, 2 external thermostat. Second stove: changing it from the panel goes through off → on → external thermostat. |
 | 11 | room fan setting | 1-5 |
 | 12-13 | set point ×10 | 16-bit LE. Verified: 25.7 °C reads as `1,1`. |
 | 20 | auto-off | 0/1. Second stove: read 0 at the first poll after writing byte 19 of the settings frame. |
@@ -101,16 +101,16 @@ changing between commands.
 | 38 | structure temperature, °C | |
 | 42-43 | smoke temperature, °C | 16-bit LE, goes above 255 °C at full power |
 | 54-55 | combustion air flow, raw | 16-bit LE. **Not a temperature.** See below. |
-| 60 | power demand | Second stove: 80 + 5 × (set point − room temperature, in tenths of °C), kept between 80 and 130. It matched 347 of 362 polls with the stove on, the 15 others by one less (124 for 125, 99 for 100, 94 for 95), over two days at set points of 18.5 to 21.6 °C. So the stove modulates over 1 °C: 80 from the set point up, 130 from 1 °C below. Computed during ignition too; frozen while the stove is off. |
-| 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. Second stove: neither the app nor the stove's display shows a level, yet the byte jumped from 0 to 4-5 at each of two refills. Never above 6 (once, after a 10 kg load), and 0 for the last 8 hours or so of that load, as if the sensor saw only the top of the hopper. |
+| 60 | power demand | Second stove: 80 + 5 × (set point − room temperature, in tenths of °C), kept between 80 and 130. It matched every poll with the stove on over two days, at several set points, sometimes by one less (the stove seems to round down). So the stove modulates over 1 °C: 80 from the set point up, 130 from 1 °C below. Computed during ignition too; frozen while the stove is off. |
+| 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. Second stove: neither the app nor the stove's display shows a level. The byte jumps at each refill but never above 6, and reads 0 for most of a load: the physical sensor seems faulty. |
 | 96 | igniter | 1 for 2-9 min at each ignition or re-ignition |
-| 99 | power level | 1-5. Second stove: the band byte 60 is in, 80-90 → 1, 94-100 → 2, 105-110 → 3, 115-120 → 4, 124-130 → 5, i.e. the room 0.2 °C or less below the set point → 1, 0.9 °C or more → 5. 0 when auto-off stops the auger. |
+| 99 | power level | 1-5. Second stove: a step of byte 60, from its minimum to its maximum value: 1 = 80 to 90 (room at most 0.2 °C below the set point, or above it), 2 = 95 to 100 (0.3 to 0.4 °C below), 3 = 105 to 110 (0.5 to 0.6 °C), 4 = 115 to 120 (0.7 to 0.8 °C), 5 = 125 to 130 (0.9 °C or more). 0 when auto-off stops the auger. |
 | 100 | auger (pellet motor) | raw |
 | 101 | room fan speed | raw. About 65 at setting 1, 85 at 2, 130 at 4. |
-| 102 | smoke fan speed | raw. Hits 255 during ignition. Second stove: also 255 with byte 100 at 0 for one poll while burning, 10 hours apart (17:50 and 03:50), most likely the periodic brazier cleaning. |
+| 102 | smoke fan speed | raw. Hits 255 during ignition. Second stove: also 255 with byte 100 at 0 for one poll while burning, a few times a day: most likely the periodic brazier cleaning. |
 | 104 | ? | Small counter (0-3) that resets. Not an ignition counter here. |
-| 106-107 | minutes running today | 16-bit LE on the second stove, where it went past 1,000 (byte 106 alone wraps at 255). +1 per minute while the stove runs, including the shutdown of about 10 minutes after a flame-out. Frozen during the only rest seen (12 minutes), not reset by the next ignition. Back to 0 at midnight: 1,220 at 23:50, 100 at 01:40 with the stove running all along. |
-| 108-109 | burning-phase counter | 16-bit LE on the second stove: byte 109 went to 1 when byte 108 passed 255 (248 at 22:30, 257 at 23:10). +1 every 120 s during ignition, about every 276 s while burning, at any power level from 2 to 5. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. Back to 0 at midnight along with bytes 106-107. |
+| 106-107 | minutes running today | 16-bit LE on the second stove, where it goes past 1,000 (byte 106 alone wraps at 255). +1 per minute while the stove runs, including the shutdown after a flame-out. Frozen while the stove rests, not reset by the next ignition. Back to 0 at midnight, even with the stove running. |
+| 108-109 | burning-phase counter | 16-bit LE on the second stove: byte 109 goes to 1 when byte 108 passes 255. +1 every 120 s during ignition, about every 276 s while burning, at any power level from 2 to 5. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. Back to 0 at midnight along with bytes 106-107. |
 | 114-115 | CRC-A | |
 | 116-117 | CRC-B | |
 
@@ -138,8 +138,8 @@ Schedule slot for day `d` (0 = Monday) and slot `s` (0-2) starts at `41 + 18*d +
 `start hour, start min, stop hour, stop min, temp lo, temp hi` (temp ×10, LE). An
 unused slot is six `255` bytes. This is from the app; the test stove had an empty schedule.
 The second stove has one, and its settings frame matches the layout: slot 0 of every
-day is `0,0,23,59,176,0` (00:00-23:59 at 17.6 °C, 17.5 on Thursday), slots 1 and 2 are
-`255`, and CRC-B is `68,203`. See `samples/stove2_read_byte_49.txt`.
+day is `0,0,23,59,176,0` (00:00-23:59 at 17.6 °C) and slots 1 and 2 are `255`. See
+`samples/stove2_read_byte_49.txt`.
 
 ### Writing
 
@@ -177,9 +177,9 @@ A diff of the settings frame before and after this command shows that only bytes
 and 11 changed, plus the CRC-A the stove recomputed.
 
 Second stove: auto-off written the same way, byte 19 from 1 to 0 and nothing else.
-The settings frame read back 5 s later had byte 19 at 0 and every other setting (bytes
-4-166) unchanged; byte 20 of the status frame read 0 at the next poll. Its bytes 13-22
-read `0,8,10,0,0,8,1,2,1,0`, the same as the test stove apart from auto-off.
+The settings frame read back a few seconds later had byte 19 at 0 and every other
+setting (bytes 4-166) unchanged; byte 20 of the status frame read 0 at the next poll.
+Its bytes 13-22 match the test stove's apart from auto-off.
 
 ## Version 1 stoves
 

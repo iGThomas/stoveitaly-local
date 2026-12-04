@@ -63,7 +63,7 @@ def read_settings(ip):
     return frame[:n + 2]
 
 
-def build_command(settings, on=None, set_temp=None, auto_off=None):
+def build_command(settings, on=None, set_temp=None):
     f = list(settings)
     _, n, marker = layout(f)
     f[0] = 50
@@ -75,8 +75,6 @@ def build_command(settings, on=None, set_temp=None, auto_off=None):
             raise ValueError("set temperature must be between 5.0 and 35.0 °C")
         f[7], f[8] = v & 0xFF, v >> 8
         f[11], f[12] = v & 0xFF, v >> 8
-    if auto_off is not None:
-        f[19] = 1 if auto_off else 0
     if marker:
         f[n], f[n + 1] = marker
     crc = crc16_modbus(f[0:n + 2])
@@ -101,8 +99,10 @@ def main():
 
     settings = read_settings(a.ip)
     on = True if a.on else False if a.off else None
-    auto_off = None if a.auto_off is None else a.auto_off == "on"
-    cmd = build_command(settings, on=on, set_temp=a.set_temp, auto_off=auto_off)
+    wanted = list(settings)
+    if a.auto_off:
+        wanted[19] = 1 if a.auto_off == "on" else 0
+    cmd = build_command(wanted, on=on, set_temp=a.set_temp)
     version, n, _ = layout(settings)
     changed = [i for i in range(4, n) if cmd[i] != settings[i]]
     print("current : version=%d on=%d program=%d fan=%d set=%.1f auto-off=%d" % (version, settings[4], settings[5], settings[6], (settings[8] * 256 + settings[7]) / 10, settings[19]))
