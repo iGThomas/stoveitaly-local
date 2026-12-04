@@ -110,7 +110,7 @@ changing between commands.
 | 102 | smoke fan speed | raw. Hits 255 during ignition. Second stove: also 255 with byte 100 at 0 for one poll while burning, a few times a day: most likely the periodic brazier cleaning. |
 | 104 | ? | Small counter (0-3) that resets. Not an ignition counter here. |
 | 106-107 | minutes running today | 16-bit LE on the second stove, where it goes past 1,000 (byte 106 alone wraps at 255). +1 per minute while the stove runs, including the shutdown after a flame-out. Frozen while the stove rests, not reset by the next ignition. Back to 0 at midnight, even with the stove running. |
-| 108-109 | burning-phase counter | 16-bit LE on the second stove: byte 109 goes to 1 when byte 108 passes 255. +1 every 120 s during ignition, about every 276 s while burning, at any power level from 1 to 5. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. Back to 0 at midnight along with bytes 106-107. |
+| 108-109 | burning-phase counter | 16-bit LE on the second stove: byte 109 goes to 1 when byte 108 passes 255. +1 every 120 s during ignition, about every 276 s while burning, at power 2 to 5; at a similar rate over the only two hours seen at power 1. Frozen once the flame is out. Since its rate doesn't follow the power level, it doesn't count pellets. Back to 0 at midnight along with bytes 106-107. |
 | 114-115 | CRC-A | |
 | 116-117 | CRC-B | |
 
