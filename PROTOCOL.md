@@ -101,9 +101,10 @@ changing between commands.
 | 38 | structure temperature, °C | |
 | 42-43 | smoke temperature, °C | 16-bit LE, goes above 255 °C at full power |
 | 54-55 | combustion air flow, raw | 16-bit LE. **Not a temperature.** See below. |
-| 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. Second stove: neither the app nor the stove's display shows a level, yet the byte jumped from 0 to 4-5 at each of two refills. Never above 5, even right after a 10 kg load, and 0 for the last 8 hours or so of that load, as if the sensor saw only the top of the hopper. |
+| 60 | power demand | Second stove: 80 + 5 × (set point − room temperature, in tenths of °C), kept between 80 and 130. It matched 347 of 362 polls with the stove on, the 15 others by one less (124 for 125, 99 for 100, 94 for 95), over two days at set points of 18.5 to 21.6 °C. So the stove modulates over 1 °C: 80 from the set point up, 130 from 1 °C below. Computed during ignition too; frozen while the stove is off. |
+| 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. Second stove: neither the app nor the stove's display shows a level, yet the byte jumped from 0 to 4-5 at each of two refills. Never above 6 (once, after a 10 kg load), and 0 for the last 8 hours or so of that load, as if the sensor saw only the top of the hopper. |
 | 96 | igniter | 1 for 2-9 min at each ignition or re-ignition |
-| 99 | power level | 1-5 |
+| 99 | power level | 1-5. Second stove: the band byte 60 is in, 80-90 → 1, 94-100 → 2, 105-110 → 3, 115-120 → 4, 124-130 → 5, i.e. the room 0.2 °C or less below the set point → 1, 0.9 °C or more → 5. 0 when auto-off stops the auger. |
 | 100 | auger (pellet motor) | raw |
 | 101 | room fan speed | raw. About 65 at setting 1, 85 at 2, 130 at 4. |
 | 102 | smoke fan speed | raw. Hits 255 during ignition. Second stove: also 255 with byte 100 at 0 for one poll while burning, 10 hours apart (17:50 and 03:50), most likely the periodic brazier cleaning. |
