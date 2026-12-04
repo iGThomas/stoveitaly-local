@@ -23,9 +23,9 @@ differs, open an issue with a few `/read?byte=81` and `/read?byte=49` responses.
 | Version 1 stoves: commands | built like the app, not tested |
 | Chrono program (weekly schedule, 3 slots/day) | layout known from the app, no writer, not tested |
 | Chrono activation (off / on / external thermostat) | byte known, not tested |
-| Auto-off | byte known, not tested |
+| Auto-off | works (written on a second stove) |
 | Clock sync, cleaning reset | separate frames in the app, not decoded |
-| Error codes | from the forum, not seen yet |
+| Error codes | code 1 seen on a second stove, the others from the forum |
 
 ## Quick start
 
@@ -35,6 +35,7 @@ $ curl -s 'http://192.168.1.50/read?byte=81'
 
 $ python3 tools/stove_command.py 192.168.1.50 --set-temp 22.0          # dry run
 $ python3 tools/stove_command.py 192.168.1.50 --set-temp 22.0 --send
+$ python3 tools/stove_command.py 192.168.1.50 --auto-off off --send
 ```
 
 ## Home Assistant

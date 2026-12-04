@@ -16,11 +16,12 @@ A command is the CURRENT settings frame (fresh byte=49 read) with:
   CRC-16/MODBUS over everything before it, little-endian, appended.
 Fields (both versions): [4] on/off, [5] program (0 off / 1 on / 2 external thermostat),
         [6] fan 1-5, [7-8] and [11-12] set temperature x10 (16-bit LE, written twice),
-        [19] auto-off. Version 0 schedule: [41-166].
+        [19] auto-off (0/1). Version 0 schedule: [41-166].
 
 Usage:
   stove_command.py <ip> --set-temp 22.0 [--send]
   stove_command.py <ip> --on | --off [--send]
+  stove_command.py <ip> --auto-off on|off [--send]
 Without --send it only prints the URL (dry run).
 """
 import argparse
@@ -92,15 +93,19 @@ def main():
     g.add_argument("--set-temp", type=float)
     g.add_argument("--on", action="store_true")
     g.add_argument("--off", action="store_true")
+    g.add_argument("--auto-off", choices=["on", "off"])
     p.add_argument("--send", action="store_true", help="actually send (default: dry run)")
     a = p.parse_args()
 
     settings = read_settings(a.ip)
     on = True if a.on else False if a.off else None
-    cmd = build_command(settings, on=on, set_temp=a.set_temp)
+    wanted = list(settings)
+    if a.auto_off:
+        wanted[19] = 1 if a.auto_off == "on" else 0
+    cmd = build_command(wanted, on=on, set_temp=a.set_temp)
     version, n, _ = layout(settings)
     changed = [i for i in range(4, n) if cmd[i] != settings[i]]
-    print("current : version=%d on=%d program=%d fan=%d set=%.1f" % (version, settings[4], settings[5], settings[6], (settings[8] * 256 + settings[7]) / 10))
+    print("current : version=%d on=%d program=%d fan=%d set=%.1f auto-off=%d" % (version, settings[4], settings[5], settings[6], (settings[8] * 256 + settings[7]) / 10, settings[19]))
     print("changed bytes (excluding header/marker/CRC):", changed)
     url = command_url(a.ip, cmd)
     print(url)
