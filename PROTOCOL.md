@@ -5,7 +5,7 @@ module firmware recent enough to expose the HTTP API). Offsets are 0-based.
 "Verified" means checked against captured data. "From the app" means read in the
 decompiled VivaceTheStove 1.12.1 code but not exercised on a stove. "Second stove"
 marks what was seen on another version 0 stove, a STOVEItaly Gaio insert (Wi-Fi
-firmware 220112), polled every 10 minutes and every 15 s for a few hours.
+firmware 220112), polled every 10 minutes for a few days and every 15 s for a few hours.
 
 ## Transport
 
@@ -92,7 +92,7 @@ changing between commands.
 |---|---|---|
 | 5-7 | counter, seconds | 24-bit LE. Doesn't match any known uptime. Second stove: real time, also while the stove is off (about 600 per 10-minute poll). |
 | 9 | on/off as commanded | Flips within a poll of the command, even while the stove is still hot. It isn't "flame burning". Second stove: read 0 at the first poll after an E01 flame-out. |
-| 10 | program | 0 off, 1 on, 2 external thermostat. Second stove: changing it from the panel goes through off → on → external thermostat. |
+| 10 | program | 0 off, 1 on, 2 external thermostat. Confirmed on the second stove: changing the program from the panel gives these three values. |
 | 11 | room fan setting | 1-5 |
 | 12-13 | set point ×10 | 16-bit LE. Verified: 25.7 °C reads as `1,1`. |
 | 20 | auto-off | 0/1. Second stove: read 0 at the first poll after writing byte 19 of the settings frame. |
@@ -104,7 +104,7 @@ changing between commands.
 | 60 | power demand | Second stove: 80 + 5 × (set point − room temperature, in tenths of °C), kept between 80 and 130. It matched every poll with the stove on over two days, at several set points, sometimes by one less (the stove seems to round down). So the stove modulates over 1 °C: 80 from the set point up, 130 from 1 °C below. Computed during ignition too; frozen while the stove is off. |
 | 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. Second stove: neither the app nor the stove's display shows a level. The byte jumps at each refill but never above 6, and reads 0 for most of a load: the physical sensor seems faulty. |
 | 96 | igniter | 1 for 2-9 min at each ignition or re-ignition |
-| 99 | power level | 1-5. Second stove: a step of byte 60, from its minimum to its maximum value: 1 = 80 to 90 (room at most 0.2 °C below the set point, or above it), 2 = 95 to 100 (0.3 to 0.4 °C below), 3 = 105 to 110 (0.5 to 0.6 °C), 4 = 115 to 120 (0.7 to 0.8 °C), 5 = 125 to 130 (0.9 °C or more). 0 when auto-off stops the auger. |
+| 99 | power level | 1-5. Second stove: byte 60 by steps of 10, i.e. 0.2 °C: 1 up to 90, 2 from 91 to 100, 3 from 101 to 110, 4 from 111 to 120, 5 from 121 to 130. Always 1 during ignition. 0 when auto-off stops the auger. |
 | 100 | auger (pellet motor) | raw |
 | 101 | room fan speed | raw. About 65 at setting 1, 85 at 2, 130 at 4. |
 | 102 | smoke fan speed | raw. Hits 255 during ignition. Second stove: also 255 with byte 100 at 0 for one poll while burning, a few times a day: most likely the periodic brazier cleaning. |
