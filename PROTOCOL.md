@@ -100,13 +100,18 @@ changing between commands.
 | 34-35 | room temperature ×10 | 16-bit LE. 25.5 °C reads as `255,0`, so only `255,255` means "no value". |
 | 38 | structure temperature, °C | |
 | 42-43 | smoke temperature, °C | 16-bit LE, goes above 255 °C at full power |
+| 46-47 | ? | 16-bit LE. Second stove: about 240-250 with the stove cold, up to about 315 while burning. It follows the structure temperature (byte 38) with a lag, and rose once when the room fan was turned down. Could be a temperature in tenths of °C, maybe the electronics'. |
+| 50 | ? | Second stove: moves in step with bytes 54-55, about byte 54 = 65 + 1.22 × byte 50: likely the same reading on another scale. |
 | 54-55 | combustion air flow, raw | 16-bit LE. **Not a temperature.** See below. |
 | 60 | power demand | Second stove: 80 + 5 × (set point − room temperature, in tenths of °C), kept between 80 and 130. It matched every poll with the stove on over two days, at several set points, sometimes by one less (the stove seems to round down). So the stove modulates over 1 °C: 80 from the set point up, 130 from 1 °C below. Computed during ignition too; frozen while the stove is off. |
-| 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. Second stove: neither the app nor the stove's display shows a level. The byte jumps at each refill but never above 6, and reads 0 for most of a load: the physical sensor seems faulty. |
+| 62 | ? | Second stove: 1 while igniting or burning, 0 in almost every poll where byte 100 is 0 (brazier cleaning, stop). Could mean "auger enabled". |
+| 63 | pellet level, 0-5 scale? | The sample in `read_byte_81.txt` has 2 here with byte 64 at 15, which could be the "2/5" of the app's "2/5 - 18 cm". Second stove: 0 while byte 64 is 0-4, 1 from 5 to 8, 2 at 9, in every poll. |
+| 64 | pellet level | The app shows it as "2/5 - 18 cm". Max seen: 38. Second stove: neither the app nor the stove's display shows a level. The byte jumps at each refill but never above 9, and reads 0 for most of a load: the physical sensor seems faulty. |
 | 96 | igniter | 1 for 2-9 min at each ignition or re-ignition |
+| 97-98 | ? | `1,70` in the sample in `read_byte_81.txt`. Second stove: `1,70` at every power, while stopped and during brazier cleaning, when byte 100 drops to 0; `1,20` during ignition, like byte 100. Byte 97 isn't the power level. Byte 98 could be the auger setting for the phase, and byte 100 the current command. |
 | 99 | power level | 1-5. Second stove: from byte 60, 90 or less → 1, 100 or less → 2, 110 or less → 3, 120 or less → 4, more → 5. That is steps of 0.2 °C below the set point: 1 at 0.2 °C or less, 5 at 0.9 °C or more. Every tenth from 0 to 1 °C was seen, each always with the same power. Always 1 during ignition. 0 when auto-off stops the auger. |
-| 100 | auger (pellet motor) | raw |
-| 101 | room fan speed | raw. About 65 at setting 1, 85 at 2, 130 at 4. |
+| 100 | auger (pellet motor) | raw. Second stove: 70 while burning, at every power from 1 to 5; 20 during ignition; 0 during brazier cleaning and when auto-off stops it. At 70, pellets were heard dropping in batches about every 13 s, so 70 doesn't look like a speed in rpm. |
+| 101 | room fan speed | raw. About 65 at setting 1, 85 at 2, 130 at 4. Second stove: about 105-110 at setting 3 and 115-130 at 5 once warm, lower while the stove warms up. |
 | 102 | smoke fan speed | raw. Hits 255 during ignition. Second stove: also 255 with byte 100 at 0 for one poll while burning, a few times a day: most likely the periodic brazier cleaning. |
 | 104 | ? | Small counter (0-3) that resets. Not an ignition counter here. |
 | 106-107 | minutes running today | 16-bit LE on the second stove, where it goes past 1,000 (byte 106 alone wraps at 255). +1 per minute while the stove runs, including the shutdown after a flame-out. Frozen while the stove rests, not reset by the next ignition. Back to 0 at midnight, even with the stove running. |
