@@ -128,11 +128,16 @@ template:
   - trigger:
       - trigger: state
         entity_id: sensor.pellet_error
-        not_to: ["unknown", "unavailable"]
+      - trigger: time_pattern
+        minutes: "/1"
+      - trigger: homeassistant
+        event: start
     sensor:
       - name: pellet_last_error_code
         icon: mdi:alert-circle-outline
-        state: "{{ trigger.to_state.attributes.code | int(0) }}"
+        state: >-
+          {{ state_attr('sensor.pellet_error', 'code') | int(0)
+             if has_value('sensor.pellet_error') else this.state }}
 
   # Bridge counts as offline only after 60 s without an answer
   - binary_sensor:
