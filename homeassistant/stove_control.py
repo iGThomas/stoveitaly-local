@@ -1,7 +1,7 @@
 """Vivace / STOVEItaly pellet stove control via the local ESP32 bridge.
 
 Called by Home Assistant (shell_command.stove_control):
-  python3 stove_control.py on | off | temp <5.0-35.0> | fan <1-5>
+  python3 stove_control.py on | off | temp <5.0-35.0> | fan <1-5> | autooff on|off
 
 Each command:
   1. takes a lock so commands never overlap,
@@ -31,7 +31,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LOCK_FILE = os.path.join(HERE, "stove_log", "control.lock")
 
 # settings frame (byte=49) / command frame fields, same offsets in both layouts
-ON_OFF, FAN, TEMP_A, TEMP_B = 4, 6, 7, 11
+ON_OFF, FAN, TEMP_A, TEMP_B, AUTO_OFF = 4, 6, 7, 11, 19
 
 # Two frame layouts exist. The length is 16-bit big-endian in bytes 1-2, byte 3 is the version.
 #   version 0: 49,0,166,0  171 bytes; commands put 132,12 over CRC-A
@@ -96,6 +96,10 @@ def apply(frame, action, value):
         if not 1 <= v <= 5:
             raise ValueError("fan must be 1-5 (0 is not accepted by the stove)")
         f[FAN] = v
+    elif action == "autooff":
+        if value not in ("on", "off"):
+            raise ValueError("autooff must be on or off")
+        f[AUTO_OFF] = 1 if value == "on" else 0
     else:
         raise ValueError(f"unknown action {action!r}")
     return f
@@ -139,7 +143,7 @@ def log(entry):
         pass
 
 
-FIELD = {"on": "power", "off": "power", "temp": "temp", "fan": "fan"}
+FIELD = {"on": "power", "off": "power", "temp": "temp", "fan": "fan", "autooff": "autooff"}
 POWER_COOLDOWN = 120  # seconds between two power commands actually sent to the stove
 LOG_FILE = os.path.join(HERE, "stove_log", "events.jsonl")
 

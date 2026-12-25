@@ -18,6 +18,13 @@ cards:
       confirmation:
         text: Switch the stove on/off? (max once every 2 minutes)
   - type: tile
+    entity: input_boolean.stove_auto_off
+    name: Auto-off
+    tap_action:
+      action: toggle
+    icon_tap_action:
+      action: toggle
+  - type: tile
     entity: input_number.stove_target_temperature
     name: Target temperature
     features:

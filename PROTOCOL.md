@@ -134,7 +134,7 @@ So it reads like an air-flow sensor, in raw units.
 | 6 | room fan | 1-5. The stove panel doesn't accept 0. |
 | 7-8 | set point ×10 | 16-bit LE. The panel allows 5.0-35.0 °C. |
 | 11-12 | set point ×10 | same value again |
-| 19 | auto-off | 0/1. Written on the second stove, see below. |
+| 19 | auto-off | 0/1. Written on both stoves, see below. |
 | 41-166 | weekly schedule | 7 days × 3 slots × 6 bytes, see below |
 | 167-168 | CRC-A on reads, `132,12` on commands | |
 | 169-170 | CRC-B | |
@@ -180,6 +180,9 @@ write 50,0,166,0,1,0,1,220,0,0,8,220,0,0,8,10,0,0,8,0,2,1,0,255, ... ,255,132,12
 
 A diff of the settings frame before and after this command shows that only bytes 7
 and 11 changed, plus the CRC-A the stove recomputed.
+
+Test stove: auto-off written from 0 to 1 and back, byte 19 only; status byte 20 followed
+within a poll each time.
 
 Second stove: auto-off written the same way, byte 19 from 1 to 0 and nothing else.
 The settings frame read back a few seconds later had byte 19 at 0 and every other
@@ -246,7 +249,7 @@ an error.
 
 - Byte 104 of the status frame, what bytes 5-7 count from and what bytes 108-109
   count exactly.
-- Version 1 commands on a real stove.
+- Version 1 commands: reported working by [one user](https://github.com/iGThomas/stoveitaly-local/issues/1), not checked byte by byte.
 - The probe ("beacon") endpoints.
 - Clock sync, cleaning reset and hour counters (`sendClock`, `sendClean`, `sendHours` in
   the app). They build their own short frames, not the 171-byte settings frame. On the

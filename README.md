@@ -6,11 +6,13 @@ or any script, over the stove's own Wi-Fi module. No cloud, no VivaceTheStove ap
 - [PROTOCOL.md](PROTOCOL.md): endpoints, frame layout, checksum, byte maps
 - `tools/stove_command.py`: read the stove, send commands
 - `tools/crc_polysearch.py`: recover the CRC from captured frames
-- `homeassistant/`: package with sensors, set point, fan, on/off, event log, dashboard card
+- `homeassistant/`: package with sensors, set point, fan, on/off, auto-off, error alert,
+  event log, dashboard card
 
-Tested on one stove ("version 0" frames). Version 1 stoves (headers `81,0,123,1` and
-`49,1,95,1`) are supported from the app's layout and one user's frames. If yours
-differs, open an issue with a few `/read?byte=81` and `/read?byte=49` responses.
+Seen working on three stoves: the test stove and a STOVEItaly Gaio insert ("version 0"
+frames), and a Vivace Sibilla 9 kW ("version 1" frames, headers `81,0,123,1` and
+`49,1,95,1`). If yours differs, open an issue with a few `/read?byte=81` and
+`/read?byte=49` responses.
 
 ## Status
 
@@ -19,11 +21,11 @@ differs, open an issue with a few `/read?byte=81` and `/read?byte=49` responses.
 | Status read (temperatures, fans, pellets, igniter, errors) | works |
 | Set point, fan speed | works |
 | On/off | works |
-| Version 1 stoves: status read | matches one real frame |
-| Version 1 stoves: commands | built like the app, not tested |
+| Version 1 stoves: status read | works ([one user](https://github.com/iGThomas/stoveitaly-local/issues/1)) |
+| Version 1 stoves: commands | reported working by [one user](https://github.com/iGThomas/stoveitaly-local/issues/1) |
 | Chrono program (weekly schedule, 3 slots/day) | layout known from the app, no writer, not tested |
 | Chrono activation (off / on / external thermostat) | byte known, not tested |
-| Auto-off | works (written on a second stove) |
+| Auto-off | works (two stoves) |
 | Clock sync, cleaning reset | separate frames in the app, not decoded |
 | Error codes | code 1 seen on a second stove, the others from the forum |
 
@@ -48,6 +50,9 @@ is in `dashboard_card.yaml`.
 
 Like the app, button presses are batched and only the final value is sent. Power
 changes are limited to one every 2 minutes.
+
+The error alert (e.g. E1, out of pellets) uses `notify.notify`: set your phone's
+`notify.mobile_app_...` action in the `stove_error_alert` automation.
 
 ## How this was worked out
 
